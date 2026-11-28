@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>FraudGuard | Transaction Risk Dashboard</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='style.css') }}"
+    >
+</head>
+
+<body>
+
+    <header class="header">
+        <div class="header-content">
+            <div class="brand">
+                <div class="brand-icon">F</div>
+
+                <div>
+                    <h1>FraudGuard</h1>
+                    <p>Credit Card Fraud Detection System</p>
+                </div>
+            </div>
+
+            <div class="model-status">
+                <span class="status-dot"></span>
+                XGBoost Model
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+
+        <section class="welcome-section">
+            <div>
+                <p class="eyebrow">TRANSACTION MONITORING</p>
+
+                <h2>Fraud Detection Dashboard</h2>
+
+                <p class="welcome-description">
+                    Analyze transaction data and identify potentially
+                    fraudulent activity using machine learning.
+                </p>
+            </div>
+        </section>
+
+        <section class="upload-card">
+
+            <div class="section-heading">
+                <div class="section-icon">↑</div>
+
+                <div>
+                    <h2>Upload Transaction Dataset</h2>
+
+                    <p>
+                        Select a CSV file to analyze its transactions.
+                    </p>
+                </div>
+            </div>
+
+            <form
+                method="POST"
+                enctype="multipart/form-data"
+                class="upload-form"
+            >
+
+                <label for="file">Choose a CSV file</label>
+
+                <input
+                    type="file"
+                    id="file"
+                    name="file"
+                    accept=".csv"
+                    required
+                >
+
+                <p class="input-help">
+                    Required features: Time, V1–V28, and Amount.
+                    An existing Class column is optional.
+                </p>
+
+                <button type="submit">
+                    Analyze Transactions
+                    <span aria-hidden="true">→</span>
+                </button>
+
+            </form>
+
+        </section>
+        <!-- MANUAL TRANSACTION PREDICTION -->
+
+        <section class="upload-card manual-card">
+
+            <div class="section-heading">
+                <div class="section-icon">1</div>
+
+                <div>
+                    <h2>Manual Transaction Prediction</h2>
+                    <p>
+                        Enter the 30 features required by the trained model
+                        to analyze a single transaction.
+                    </p>
+                </div>
+            </div>
+
+            <div class="notice">
+                <span class="notice-icon">i</span>
+                <p>
+                    <strong>Note:</strong>
+                    Enter the dataset's original feature values.
+                    V1–V28 are anonymized features, not card details.
+                </p>
+            </div>
+
+            {% if manual_error %}
+            <div class="error-message" role="alert">
+                <strong>Unable to predict transaction</strong>
+                <p>{{ manual_error }}</p>
+            </div>
+            {% endif %}
+
+            <form
+                method="POST"
+                action="{{ url_for('predict_manual') }}"
+                class="manual-form"
+            >
+
+                <div class="manual-basic-fields">
+
+                    <div class="manual-field">
+                        <label for="Time">Transaction Time</label>
+                        <input
+                            type="number"
+                            step="any"
+                            id="Time"
+                            name="Time"
+                            placeholder="e.g. 406"
+                            required
+                        >
+                    </div>
+
+                    <div class="manual-field">
+                        <label for="Amount">Transaction Amount</label>
+                        <input
+                            type="number"
+                            step="any"
+                            min="0"
+                            id="Amount"
+                            name="Amount"
+                            placeholder="e.g. 149.62"
+                            required
+                        >
+                    </div>
+
+                </div>
+
+                <h3 class="features-heading">Anonymized Features</h3>
+
+                <p class="input-help">
+                    Enter a value for every feature from V1 to V28.
+                </p>
+
+                <div class="feature-grid">
+
+                    {% for feature in features %}
+                        {% if feature not in ["Time", "Amount"] %}
+
+                        <div class="manual-field">
+                            <label for="{{ feature }}">
+                                {{ feature }}
+                            </label>
+
+                            <input
+                                type="number"
+                                step="any"
+                                id="{{ feature }}"
+                                name="{{ feature }}"
+                                placeholder="{{ feature }}"
+                                required
+                            >
+                        </div>
+
+                        {% endif %}
+                    {% endfor %}
+
+                </div>
+
+                <button type="submit">
+                    Predict Transaction
+                    <span aria-hidden="true">→</span>
+                </button>
+
+            </form>
+
+        </section>
+
+        {% if manual_result %}
+
+        <section class="results-section manual-result-card">
+
+            <div class="section-title-row">
+                <div>
+                    <p class="eyebrow">INDIVIDUAL TRANSACTION</p>
+                    <h2>Prediction Result</h2>
+                </div>
+            </div>
+
+            <div class="notice">
+                <p>
+                    Transaction amount:
+                    <strong>
+                        {{ "%.2f"|format(manual_result.amount) }}
+                    </strong>
+                </p>
+            </div>
+
+            <div class="manual-prediction-output">
+
+                <p class="stat-label">Model Prediction</p>
+
+                <h3 class="
+                    manual-prediction-label
+                    {% if manual_result.prediction == 'FRAUDULENT' %}
+                        fraud-label
+                    {% else %}
+                        legitimate-label
+                    {% endif %}
+                ">
+                    {% if manual_result.prediction == 'FRAUDULENT' %}
+                        Potential Fraud
+                    {% else %}
+                        Legitimate
+                    {% endif %}
+                </h3>
+
+                <p class="stat-label">
+                    Estimated Fraud Probability
+                </p>
+
+                <h2>
+                    {{ "%.4f"|format(manual_result.probability) }}%
+                </h2>
+
+                <p class="input-help">
+                    The configured classification threshold is
+                    {{ "%.2f"|format(manual_result.threshold) }}.
+                    This prediction is an estimate, not proof of fraud.
+                </p>
+
+            </div>
+
+        </section>
+
+        {% endif %}
+        {% if error %}
+        <div class="error-message" role="alert">
+            <strong>Unable to analyze file</strong>
+            <p>{{ error }}</p>
+        </div>
+        {% endif %}
+
+        {% if stats %}
+
+        <section class="dashboard">
+
+            <div class="section-title-row">
+                <div>
+                    <p class="eyebrow">REPORT OVERVIEW</p>
+                    <h2>Analysis Summary</h2>
+                </div>
+
+                <span class="report-tag">Analysis complete</span>
+            </div>
+
+            <div class="stats-grid">
+
+                <article class="stat-card">
+                    <div class="stat-top">
+                        <span class="stat-label">
+                            Total Transactions
+                        </span>
+
+                        <span class="stat-icon total-icon">T</span>
+                    </div>
+
+                    <h3>{{ "{:,}".format(stats.total) }}</h3>
+
+                    <p class="stat-description">
+                        Transactions analyzed
+                    </p>
+                </article>
+
+                <article class="stat-card fraud-card">
+                    <div class="stat-top">
+                        <span class="stat-label">
+                            Predicted Fraudulent
+                        </span>
+
+                        <span class="stat-icon fraud-icon">!</span>
+                    </div>
+
+                    <h3>{{ "{:,}".format(stats.fraud) }}</h3>
+
+                    <p class="stat-description">
+                        Flagged for review
+                    </p>
+                </article>
+
+                <article class="stat-card legitimate-card">
+                    <div class="stat-top">
+                        <span class="stat-label">
+                            Predicted Legitimate
+                        </span>
+
+                        <span class="stat-icon legitimate-icon">✓</span>
+                    </div>
+
+                    <h3>{{ "{:,}".format(stats.legitimate) }}</h3>
+
+                    <p class="stat-description">
+                        Not flagged as fraudulent
+                    </p>
+                </article>
+
+                <article class="stat-card rate-card">
+                    <div class="stat-top">
+                        <span class="stat-label">
+                            Predicted Fraud Rate
+                        </span>
+
+                        <span class="stat-icon rate-icon">%</span>
+                    </div>
+
+                    <h3>{{ stats.fraud_percentage }}%</h3>
+
+                    <p class="stat-description">
+                        Share of transactions flagged
+                    </p>
+                </article>
+
+            </div>
+
+            <div class="notice">
+                <span class="notice-icon">i</span>
+
+                <p>
+                    <strong>Important:</strong>
+                    These figures summarize the model's predictions,
+                    not its accuracy. Predicted fraudulent transactions
+                    should be reviewed before taking action.
+                </p>
+            </div>
+
+        </section>
+
+        <section class="results-section">
+
+            <div class="results-heading">
+                <div>
+                    <p class="eyebrow">TRANSACTION-LEVEL ANALYSIS</p>
+                    <h2>Prediction Results</h2>
+
+                    <p class="results-description">
+                        Review individual transaction risk predictions.
+                    </p>
+                </div>
+
+                <a
+                    class="download-button"
+                    href="{{ url_for('download') }}"
+                >
+                    <span aria-hidden="true">↓</span>
+                    Download CSV
+                </a>
+            </div>
+
+            <div class="table-info">
+                Showing up to 100 transactions.
+                Download the CSV to view the complete results.
+            </div>
+
+            <div class="table-container">
+
+                <table>
+
+                    <thead>
+                        <tr>
+                            {% for column in display_columns %}
+                            <th>{{ column.replace("_", " ") }}</th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for row in records %}
+                        <tr>
+
+                            {% for column in display_columns %}
+
+                                {% if column == "Prediction" %}
+
+                                    <td>
+                                        <span class="
+                                            prediction-badge
+                                            {% if row[column] == 'FRAUDULENT' %}
+                                                fraud-label
+                                            {% else %}
+                                                legitimate-label
+                                            {% endif %}
+                                        ">
+                                            {% if row[column] == 'FRAUDULENT' %}
+                                                Potential Fraud
+                                            {% else %}
+                                                Legitimate
+                                            {% endif %}
+                                        </span>
+                                    </td>
+
+                                {% elif column == "Fraud_Probability" %}
+
+                                    <td class="probability-cell">
+                                        {{ "%.4f"|format(row[column]) }}
+                                    </td>
+
+                                {% else %}
+
+                                    <td>{{ row[column] }}</td>
+
+                                {% endif %}
+
+                            {% endfor %}
+
+                        </tr>
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+            <p class="table-footnote">
+                Predictions are generated using the configured
+                probability threshold of {{ "%.2f"|format(0.5) }}.
+                A flagged transaction is not definitive proof of fraud.
+            </p>
+
+        </section>
+
+        {% endif %}
+
+        <footer class="footer">
+            <div class="footer-line"></div>
+
+            <p>FraudGuard · Credit Card Fraud Detection</p>
+
+            <p>
+                Machine Learning · Python · Flask · XGBoost
+            </p>
+        </footer>
+
+    </main>
+
+</body>
+</html>

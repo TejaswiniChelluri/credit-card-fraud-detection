@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environments
+venv/
+.venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Backup files
+*.backup
+
+# Large original dataset
+creditcard.csv
+
+# Generated prediction results
+outputs/*.csv
+
+# Local environment files
+.env
+.env.*
+CreditcardDataset.csv
+model/xgboost_fraud_model.pkl
