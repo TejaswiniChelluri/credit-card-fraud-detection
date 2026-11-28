@@ -73,7 +73,7 @@ The model expects transaction features including `Time`, `V1` to `V28`, and `Amo
 ### 1. Clone the repository
 
 ```bash
-git clone <YOUR_REPOSITORY_URL>
+git clone https://github.com/TejaswiniChelluri/credit-card-fraud-detection.git
 cd credit-card-fraud-detection
 ```
 
